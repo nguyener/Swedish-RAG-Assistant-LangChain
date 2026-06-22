@@ -1,138 +1,357 @@
-# Swedish Public Info RAG Assistant
+# Swedish RAG Assistant with LangChain
 
-A complete educational RAG project that answers questions using public Swedish Health Services web pages.
+A production-style Retrieval-Augmented Generation (RAG) application that answers questions about Swedish healthcare by retrieving relevant information from Swedish healthcare websites and generating grounded responses with OpenAI.
 
-This is **not** a medical diagnosis or treatment system. It is a patient-information assistant demo for hospital public information such as locations, visitor information, virtual care, forms, and medical records.
+This project demonstrates modern LangChain RAG patterns including:
 
-## What it does
+* LangChain Expression Language (LCEL)
+* Hybrid Retrieval (FAISS + BM25)
+* OpenAI Embeddings
+* ChatOpenAI
+* FAISS Vector Store
+* Retriever Abstraction
+* Prompt Templates
+* Source Attribution
 
-1. Reads public Swedish web pages from `data/seed_urls/swedish_urls.txt`
-2. Scrapes and cleans page text
-3. Splits text into chunks
-4. Creates embeddings with OpenAI
-5. Stores vectors in ChromaDB
-6. Retrieves relevant chunks for a user question
-7. Sends retrieved context to an LLM
-8. Returns a grounded answer with source URLs
+---
 
-## Architecture
+# Architecture
 
-```text
-Swedish public pages
-        ↓
-Scraper
-        ↓
-Chunking
-        ↓
-OpenAI embeddings
-        ↓
-Chroma vector DB
-        ↓
-FastAPI /chat endpoint
-        ↓
-LLM answer with sources
+```
+                     Swedish Websites
+                            │
+                            ▼
+                     Web Page Scraper
+                            │
+                            ▼
+                      Text Splitter
+                            │
+                            ▼
+                  OpenAI Embeddings
+                            │
+                            ▼
+                     FAISS Vector Store
+                            │
+                ┌───────────┴───────────┐
+                │                       │
+                ▼                       ▼
+        FAISS Retriever          BM25 Retriever
+                │                       │
+                └───────────┬───────────┘
+                            ▼
+                   EnsembleRetriever
+                            │
+                            ▼
+                     Relevant Documents
+                            │
+                            ▼
+                 ChatPromptTemplate (LCEL)
+                            │
+                            ▼
+                       ChatOpenAI
+                            │
+                            ▼
+                    StrOutputParser
+                            │
+                            ▼
+                      JSON Response
 ```
 
-## Project structure
+---
 
-```text
-swedish-rag-assistant/
-  app/
-    __init__.py
-    main.py          # FastAPI app
-    config.py        # Environment settings
-    scraper.py       # Swedish page scraping and cleaning
-    chunking.py      # Token-based chunking
-    vector_store.py  # Chroma + OpenAI embeddings
-    ingest.py        # Ingestion command
-    rag_service.py   # Retrieval + LLM answer generation
-  data/
-    seed_urls/
-      swedish_urls.txt
-  requirements.txt
-  .env.example
-  README.md
+# Features
+
+* Crawl Swedish healthcare websites
+* Automatically split documents into semantic chunks
+* Generate embeddings using OpenAI
+* Store vectors locally using FAISS
+* Hybrid retrieval using semantic and keyword search
+* LCEL-based RAG pipeline
+* Source attribution for every answer
+* FastAPI REST API
+* Swagger UI
+
+---
+
+# Technology Stack
+
+| Component      | Technology                    |
+| -------------- | ----------------------------- |
+| LLM            | OpenAI GPT-4.1 Mini           |
+| Embeddings     | OpenAI text-embedding-3-small |
+| Framework      | LangChain                     |
+| Vector Store   | FAISS                         |
+| Keyword Search | BM25                          |
+| Retriever      | EnsembleRetriever             |
+| Prompt         | ChatPromptTemplate            |
+| Output Parser  | StrOutputParser               |
+| API            | FastAPI                       |
+
+---
+
+# Project Structure
+
+```
+app/
+│
+├── config.py
+├── ingest.py
+├── main.py
+├── models.py
+├── rag_service.py
+├── scraper.py
+├── text_splitter.py
+├── vector_store.py
+└── utils.py
+
+data/
+└── seed_urls/
 ```
 
-## Setup
+---
+
+# Installation
+
+## Clone
 
 ```bash
-cd swedish-rag-assistant
-python3 -m venv venv
+git clone https://github.com/nguyener/Swedish-RAG-Assistant-LangChain.git
+
+cd Swedish-RAG-Assistant-LangChain
+```
+
+---
+
+## Create Virtual Environment
+
+```bash
+python3.11 -m venv venv
+
 source venv/bin/activate
+```
+
+---
+
+## Install Dependencies
+
+```bash
 pip install -r requirements.txt
-cp .env.example .env
 ```
 
-Edit `.env` and add your OpenAI API key:
+---
+
+# Configuration
+
+Create a `.env`
+
+```text
+OPENAI_API_KEY=YOUR_API_KEY
+
+OPENAI_CHAT_MODEL=gpt-4.1-mini
+OPENAI_EMBEDDING_MODEL=text-embedding-3-small
+```
+
+---
+
+# Build the Vector Index
 
 ```bash
-OPENAI_API_KEY=your_openai_api_key_here
+python -m app.ingest \
+    --urls-file data/seed_urls/swedish_urls.txt
 ```
 
-## Ingest documents
+This creates
 
-```bash
-python -m app.ingest --urls-file data/seed_urls/swedish_urls.txt
+```
+faiss_index/
+
+    index.faiss
+
+    index.pkl
 ```
 
-This creates a local Chroma database in `./chroma_db`.
+---
 
-## Run API
+# Start the Server
 
 ```bash
 uvicorn app.main:app --reload
 ```
 
-Open:
+Swagger
 
-```text
-http://127.0.0.1:8000/docs
+```
+http://localhost:8000/docs
 ```
 
-## Test with curl
+---
 
-```bash
-curl -X POST http://127.0.0.1:8000/chat \
-  -H "Content-Type: application/json" \
-  -d '{"question":"How can I request my medical records?","top_k":5}'
+# Example Request
+
+```
+POST /ask
 ```
 
-## Example questions
-
-```text
-How can I request my medical records?
-Where is Swedish Cherry Hill Campus?
-What can virtual care help with?
-What information is available for patients and visitors?
+```json
+{
+    "question": "How do I make an appointment?"
+}
 ```
 
-## Demo Screenshot
-Retrieve info when it could find answer from Swedish
-![RAG Demo](app/screenshots/RAG_Screenshot1.png)
+Example Response
 
-No Hallucination
-![RAG Demo](app/screenshots/RAG_ScreenShot2.png)
+```json
+{
+    "answer": "...",
+    "sources": [
+        "https://www.swedish.org/"
+    ]
+}
+```
 
-## Important healthcare safety guardrails
+---
 
-The system prompt requires the assistant to:
+# Hybrid Retrieval
 
-- Answer only from retrieved context
-- Avoid diagnosis and treatment advice
-- Tell users with urgent symptoms to call 911 or contact a clinician
-- Say it does not know when the answer is not in the retrieved Swedish public information
+This project combines two retrieval techniques.
 
-## Notes for a real production healthcare RAG system
+## FAISS
 
-For production, add:
+Performs semantic similarity search using dense vector embeddings.
 
-- HIPAA review and legal/privacy approval
-- Access control by user role and patient relationship
-- Audit logging
-- Source document versioning
-- Human-reviewed medical content
-- Better crawler governance and robots.txt handling
-- PHI redaction if internal documents are indexed
-- Evaluation tests for hallucination, source faithfulness, and safety
-- Clear disclaimer that it is not medical advice
+Useful when users ask questions with wording different from the source documents.
+
+Example
+
+> How can I book an appointment?
+
+matches
+
+> Schedule a visit.
+
+---
+
+## BM25
+
+Performs traditional keyword search.
+
+Useful for
+
+* Provider names
+* Clinic names
+* Medical terms
+* Acronyms
+* URLs
+
+---
+
+## EnsembleRetriever
+
+LangChain combines both retrieval methods.
+
+```
+Question
+      │
+      ├──────────────► FAISS Retriever
+      │
+      └──────────────► BM25 Retriever
+                       │
+                       ▼
+              EnsembleRetriever
+                       │
+                       ▼
+               Best Matching Documents
+```
+
+This produces better retrieval quality than either method alone.
+
+---
+
+# LCEL Pipeline
+
+The response generation uses LangChain Expression Language.
+
+```python
+chain = (
+    prompt
+    | model
+    | StrOutputParser()
+)
+```
+
+The retrieval flow is
+
+```
+Retriever
+
+↓
+
+Documents
+
+↓
+
+Prompt
+
+↓
+
+ChatOpenAI
+
+↓
+
+Answer
+```
+
+---
+
+# Metadata
+
+Each indexed document stores metadata.
+
+```python
+{
+    "source": "...",
+    "title": "...",
+    "chunk_index": 5
+}
+```
+
+Metadata is preserved by FAISS and returned alongside retrieved documents to provide source attribution.
+
+---
+
+# Future Improvements
+
+* MultiQueryRetriever
+* ContextualCompressionRetriever
+* ParentDocumentRetriever
+* Conversation Memory
+* Streaming Responses
+* LangSmith Tracing
+* PDF Ingestion
+* Image OCR
+* Reranking
+* Qdrant / Pinecone support
+* Docker
+* Kubernetes Deployment
+* CI/CD Pipeline
+
+---
+
+# Why LangChain?
+
+This project demonstrates several core LangChain concepts commonly used in production RAG systems.
+
+* LCEL
+* Retriever abstraction
+* Prompt templates
+* Hybrid retrieval
+* Vector stores
+* Output parsers
+
+The retriever abstraction makes it easy to replace FAISS with Qdrant, Pinecone, Milvus, or other vector databases without changing the application logic.
+
+---
+
+# License
+
+MIT

@@ -7,6 +7,7 @@ from pathlib import Path
 from app.chunking import chunk_text
 from app.scraper import fetch_page
 from app.vector_store import add_documents
+print(add_documents)
 
 
 def stable_id(url: str, index: int) -> str:
@@ -40,7 +41,7 @@ def load_urls(path: str) -> list[str]:
 
 
 if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description="Ingest Swedish public pages into Chroma")
+    parser = argparse.ArgumentParser(description="Ingest Swedish public pages into FAISS")
     parser.add_argument("--urls-file", default="data/seed_urls/swedish_urls.txt")
     args = parser.parse_args()
     count = ingest_urls(load_urls(args.urls_file))
